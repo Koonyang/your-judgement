@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import type { Controller } from '../game/controller';
 import type { GameState } from '../engine/state';
-import { COURT_H, COURT_SCREEN_H, FONT_STACK, SEATS, SPRITE_H, type SeatKey } from './seats';
+import { COURT_H, COURT_SCREEN_H, FAR, FONT_STACK, NEAR, SEATS, SPRITE_H, panX, type SeatKey } from './seats';
 
 type Spot = { x: number; y: number; scale: number };
 type Actor = { img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; spot: Spot; shown: boolean; arrive?: () => void; walk?: Phaser.Tweens.Tween; breathe?: Phaser.Tweens.Tween; fx?: Phaser.FX.ColorMatrix };
@@ -21,6 +21,11 @@ export class CourtroomScene extends Phaser.Scene {
   private bob?: Phaser.Tweens.Tween;
   private unsubscribe?: () => void;
   private lastPhase: GameState['phase'] | null = null;
+  private baseScrollX = 0;
+  private pan?: Phaser.Tweens.Tween;
+  private panTo = 0;
+  /** OS의 "동작 줄이기"를 따르면 고개 돌림(카메라 이동)을 끈다. */
+  private still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
   constructor() {
     super('court');
@@ -31,6 +36,7 @@ export class CourtroomScene extends Phaser.Scene {
     // 법정을 화면 위 170px에 꽉 차게 확대(그리는 좌표는 640×150 그대로). 위 끝을 화면 위 끝에 맞춘다.
     const zoom = COURT_SCREEN_H / COURT_H;
     this.cameras.main.setZoom(zoom).centerOn(320, 180 / zoom);
+    this.baseScrollX = this.cameras.main.scrollX;
     this.scene.launch('chambers');
     this.drawRoom();
     // 말소리: 머리 위로 번지는 호 세 줄. 소리를 내는 사람이 상대적으로 또렷이 잡힌다.
@@ -49,7 +55,7 @@ export class CourtroomScene extends Phaser.Scene {
         .text(seat.x, seat.y + (SPRITE_H * (seat.scale ?? 1)) / 2 + 1, seat.label, { fontFamily: FONT_STACK, fontSize: '9px', color: '#8d8272' })
         .setOrigin(0.5, 0)
         .setDepth(5);
-      if (seat.back) img.setDepth(4); // 참여관은 자기 책상보다 내 쪽에 앉아 등을 보인다
+      if (seat.back) { img.setDepth(4).setScrollFactor(NEAR, 1); label.setScrollFactor(NEAR, 1); } // 참여관은 자기 책상보다 내 쪽에 앉아 등을 보인다
       const a: Actor = { img, label, spot: spotOf(key), shown: key !== 'witness', fx: img.preFX?.addColorMatrix() };
       this.actors.set(key, a);
       this.breathe(a);
@@ -62,10 +68,11 @@ export class CourtroomScene extends Phaser.Scene {
   }
 
   private drawRoom(): void {
-    this.add.rectangle(320, 34, 640, 68, 0x1a1c22); // 뒷벽
+    const far = [this.add.rectangle(320, 34, 640, 68, 0x1a1c22)]; // 뒷벽
     for (let r = 0; r < 2; r++) // 방청석 (실루엣)
-      for (let x = 24 + r * 9; x < 620; x += 22) if ((x + r) % 5) this.add.rectangle(x, 34 + r * 14, 9, 9, 0x262830);
-    this.add.rectangle(320, 66, 640, 3, 0x363841); // 방청석 난간
+      for (let x = 24 + r * 9; x < 620; x += 22) if ((x + r) % 5) far.push(this.add.rectangle(x, 34 + r * 14, 9, 9, 0x262830));
+    far.push(this.add.rectangle(320, 66, 640, 3, 0x363841)); // 방청석 난간
+    far.forEach((o) => o.setScrollFactor(FAR, 1));
     this.add.rectangle(320, 109, 640, 82, 0x16171c); // 바닥
   }
 
@@ -75,7 +82,7 @@ export class CourtroomScene extends Phaser.Scene {
     desk(92, 112, 120, 14); // 검사석
     desk(540, 112, 120, 14); // 변호인·피고인석
     desk(320, 116, 52, 16); // 증언대
-    desk(320, 128, 120, 8); // 참여관석 (법대 바로 아래, 참여관 너머)
+    desk(320, 128, 120, 8).setScrollFactor(NEAR, 1); // 참여관석 (법대 바로 아래, 참여관 너머)
   }
 
   private sync(c: Controller): void {
@@ -140,6 +147,8 @@ export class CourtroomScene extends Phaser.Scene {
       const on = key === lit;
       if (on) { a.fx?.brightness(1.7); a.img.setTint(0xffe2b8); } else { a.fx?.reset(); a.img.clearTint(); }
     });
+    // 고개 돌림: 법정 안에서만 화자 쪽으로 카메라가 조금 미끄러진다(층마다 다르게 움직여 깊이가 생긴다).
+    this.lookAt(courtOn && lit ? this.actors.get(lit)!.spot.x : null);
     if (!lit) {
       this.waves.setVisible(false);
       return;
@@ -147,6 +156,14 @@ export class CourtroomScene extends Phaser.Scene {
     const a = this.actors.get(lit)!;
     this.waves.setPosition(a.spot.x, a.spot.y - (SPRITE_H * a.spot.scale) / 2 - 2).setVisible(true);
     if (!a.walk) this.bob = this.tweens.add({ targets: a.img, y: a.spot.y - 1, duration: 180, yoyo: true, repeat: 1 });
+  }
+
+  private lookAt(x: number | null): void {
+    const to = this.baseScrollX + (this.still ? 0 : panX(x));
+    if (to === this.panTo) return;
+    this.panTo = to;
+    this.pan?.remove();
+    this.pan = this.tweens.add({ targets: this.cameras.main, scrollX: to, duration: 450, ease: 'Sine.easeInOut' });
   }
 
   private refresh(): void {

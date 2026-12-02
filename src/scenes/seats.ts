@@ -25,3 +25,12 @@ export const SPRITE_H = 22;
 export const COURT_H = 150;
 /** 화면에서 법정 띠가 차지하는 높이. 그리는 좌표(150)를 카메라 확대로 키워 채운다(양옆은 조금 잘림). CSS .desk top과 맞춤. */
 export const COURT_SCREEN_H = 170;
+
+/** 패럴랙스: 먼 층(뒷벽·방청석)은 덜, 가까운 층(참여관·참여관석)은 더 움직인다. 가운데 층(사람·책상)은 1. */
+export const FAR = 0.7;
+export const NEAR = 1.3;
+/** 화자 쪽으로 고개를 돌리는 정도(논리 px). 화면 밖 여유(양옆 약 37px) 안에 머문다. */
+export const PAN_MAX = 12;
+/** 화자 x → 카메라 가로 이동량. 화자가 없으면 0(정면). */
+export const panX = (x: number | null): number =>
+  x === null ? 0 : Math.round(Math.max(-1, Math.min(1, (x - 320) / 240)) * PAN_MAX);
