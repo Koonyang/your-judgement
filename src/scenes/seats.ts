@@ -29,7 +29,9 @@ export const COURT_SCREEN_H = 170;
 /** 패럴랙스: 먼 층(뒷벽·방청석)은 덜, 가까운 층(참여관·참여관석)은 더 움직인다. 가운데 층(사람·책상)은 1. */
 export const FAR = 0.7;
 export const NEAR = 1.3;
-/** 화자 쪽으로 고개를 돌리는 정도(논리 px). 화면 밖 여유(양옆 약 37px) 안에 머문다. */
+/** 배경 폭(논리 px). 화면에 보이는 폭(약 565)보다 넓게 그려 이동 폭을 키워도 가장자리가 비지 않게 한다(최종 그림도 이 폭으로). */
+export const ROOM_W = 960;
+/** 화자 쪽으로 고개를 돌리는 정도(논리 px). 사람·책상은 640 안에 있어 양옆 여유(약 37px) 안에 둔다. */
 export const PAN_MAX = 12;
 /** 화자 x → 카메라 가로 이동량. 화자가 없으면 0(정면). */
 export const panX = (x: number | null): number =>

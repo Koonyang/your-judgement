@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import type { Controller } from '../game/controller';
 import type { GameState } from '../engine/state';
-import { COURT_H, COURT_SCREEN_H, FAR, FONT_STACK, NEAR, SEATS, SPRITE_H, panX, type SeatKey } from './seats';
+import { COURT_H, COURT_SCREEN_H, FAR, FONT_STACK, NEAR, ROOM_W, SEATS, SPRITE_H, panX, type SeatKey } from './seats';
 
 type Spot = { x: number; y: number; scale: number };
 type Actor = { img: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; spot: Spot; shown: boolean; arrive?: () => void; walk?: Phaser.Tweens.Tween; breathe?: Phaser.Tweens.Tween; fx?: Phaser.FX.ColorMatrix };
@@ -61,19 +61,19 @@ export class CourtroomScene extends Phaser.Scene {
       this.breathe(a);
     }
     this.drawDesks();
-    this.dim = this.add.rectangle(320, COURT_H / 2, 640, COURT_H, 0x07080a, 0.85).setDepth(10);
+    this.dim = this.add.rectangle(320, COURT_H / 2, ROOM_W, COURT_H, 0x07080a, 0.85).setDepth(10);
     this.unsubscribe = c.subscribe(() => this.sync(c));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.unsubscribe?.());
     this.sync(c);
   }
 
   private drawRoom(): void {
-    const far = [this.add.rectangle(320, 34, 640, 68, 0x1a1c22)]; // 뒷벽
+    const far = [this.add.rectangle(320, 34, ROOM_W, 68, 0x1a1c22)]; // 뒷벽
     for (let r = 0; r < 2; r++) // 방청석 (실루엣)
-      for (let x = 24 + r * 9; x < 620; x += 22) if ((x + r) % 5) far.push(this.add.rectangle(x, 34 + r * 14, 9, 9, 0x262830));
-    far.push(this.add.rectangle(320, 66, 640, 3, 0x363841)); // 방청석 난간
+      for (let x = 24 + r * 9 - 176; x < 620 + 176; x += 22) if ((x + r) % 5) far.push(this.add.rectangle(x, 34 + r * 14, 9, 9, 0x262830));
+    far.push(this.add.rectangle(320, 66, ROOM_W, 3, 0x363841)); // 방청석 난간
     far.forEach((o) => o.setScrollFactor(FAR, 1));
-    this.add.rectangle(320, 109, 640, 82, 0x16171c); // 바닥
+    this.add.rectangle(320, 109, ROOM_W, 82, 0x16171c); // 바닥
   }
 
   private drawDesks(): void {
